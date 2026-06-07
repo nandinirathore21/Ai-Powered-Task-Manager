@@ -4,69 +4,51 @@ import TaskForm from './components/TaskForm';
 import TaskItem from './components/TaskItem';
 import './App.css';
 
-// Dynamic production URL switch
-const API_URL = import.meta.env.PROD 
-  ? 'https://studio-graphene-task-backend.onrender.com/api/tasks' // Apka live backend link (Render se mila hua)
-  : 'http://localhost:5000/api/tasks';
+// 💾 Local Storage Se Data Load/Save Karne Ka Function
+const getLocalTasks = () => {
+  const saved = localStorage.getItem('graphene_tasks');
+  return saved ? JSON.parse(saved) : [
+    { id: '1', title: 'Review Task Manager Code', description: 'Analyze modular folder architecture', completed: false, dueDate: '2026-06-15' },
+    { id: '2', title: 'Submit Studio Graphene Form', description: 'Fill GitHub and Live links', completed: true, dueDate: '2026-06-07' }
+  ];
+};
 
 export default function App() {
-  const [tasks, setTasks] = useState([]);
+  const [tasks, setTasks] = useState(getLocalTasks);
   const [filter, setFilter] = useState('All'); 
   const [search, setSearch] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
-  // 1. READ: Sync Bridge to Load data
+  // 🔄 Jab bhi tasks badlenge, browser storage me automatic save ho jayega
   useEffect(() => {
-    fetch(API_URL)
-      .then(res => { if (!res.ok) throw new Error('Network bridge failure'); return res.json(); })
-      .then(data => { setTasks(data); setLoading(false); })
-      .catch(err => { setError(err.message); setLoading(false); });
-  }, []);
+    localStorage.setItem('graphene_tasks', JSON.stringify(tasks));
+  }, [tasks]);
 
-  // 2. CREATE: Add new task entry
-  const handleAddTask = async (fields) => {
-    try {
-      const res = await fetch(API_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fields)
-      });
-      const data = await res.json();
-      setTasks(prev => [data, ...prev]);
-    } catch { alert('Failed to add task'); }
+  // ➕ Task Add Handler
+  const handleAddTask = (fields) => {
+    const newTask = {
+      id: Date.now().toString(),
+      completed: false,
+      ...fields
+    };
+    setTasks(prev => [newTask, ...prev]);
   };
 
-  // 3. UPDATE: Dynamic patch for toggles & inline fields
-  const handleUpdateTask = async (id, updatedFields) => {
-    try {
-      const res = await fetch(`${API_URL}/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedFields)
-      });
-      const data = await res.json();
-      setTasks(prev => prev.map(t => t.id === id ? data : t));
-    } catch { alert('Failed to update task'); }
+  // 🔄 Status Toggle aur Edit Fields Handler
+  const handleUpdateTask = (id, updatedFields) => {
+    setTasks(prev => prev.map(t => t.id === id ? { ...t, ...updatedFields } : t));
   };
 
-  // 4. DELETE: Purge entry from database container
-  const handleDeleteTask = async (id) => {
-    try {
-      await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
-      setTasks(prev => prev.filter(t => t.id !== id));
-    } catch { alert('Failed to delete task'); }
+  // ❌ Task Delete Handler
+  const handleDeleteTask = (id) => {
+    setTasks(prev => prev.filter(t => t.id !== id));
   };
 
-  // 5. COMPUTE: High-performance caching layers for filters
+  // 🔍 Filter aur Search Calculation
   const filteredTasks = useMemo(() => {
     return tasks
       .filter(t => filter === 'Active' ? !t.completed : filter === 'Completed' ? t.completed : true)
       .filter(t => t.title.toLowerCase().includes(search.toLowerCase()));
   }, [tasks, filter, search]);
-
-  if (loading) return <div className="app-container" style={{ textAlign: 'center' }}>⏳ Loading your tasks container...</div>;
-  if (error) return <div className="app-container" style={{ color: 'red', textAlign: 'center' }}>⚠️ Sync failure. Please check server connections.</div>;
 
   return (
     <div className="app-container">
