@@ -5,7 +5,8 @@ import TaskItem from './components/TaskItem';
 import Dashboard from './components/Dashboard'; // Dashboard component connect kiya
 import './App.css';
 
-const API_URL = 'https://ai-task-manager.onrender.com/api/tasks';
+// Strict production URL configuration
+const API_URL = 'https://ai-powered-task-manager-hu65.onrender.com/api/tasks';
 
 export default function App() {
   const [tasks, setTasks] = useState([]);
