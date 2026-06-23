@@ -2,95 +2,157 @@ import React, { useState, useEffect, useMemo } from 'react';
 import TaskSummary from './components/TaskSummary';
 import TaskForm from './components/TaskForm';
 import TaskItem from './components/TaskItem';
+import Dashboard from './components/Dashboard'; // Dashboard component connect kiya
 import './App.css';
 
-// 💾 Local Storage Se Data Load/Save Karne Ka Function
-const getLocalTasks = () => {
-  const saved = localStorage.getItem('graphene_tasks');
-  return saved ? JSON.parse(saved) : [
-    { id: '1', title: 'Review Task Manager Code', description: 'Analyze modular folder architecture', completed: false, dueDate: '2026-06-15' },
-    { id: '2', title: 'Submit Studio Graphene Form', description: 'Fill GitHub and Live links', completed: true, dueDate: '2026-06-07' }
-  ];
-};
+const API_URL = 'http://localhost:5000/api/tasks';
 
 export default function App() {
-  const [tasks, setTasks] = useState(getLocalTasks);
+  const [tasks, setTasks] = useState([]);
+  const [activeTab, setActiveTab] = useState('tasks'); // 'tasks' ya 'analytics' tab
   const [filter, setFilter] = useState('All'); 
   const [search, setSearch] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
-  // 🔄 Jab bhi tasks badlenge, browser storage me automatic save ho jayega
+  // 1. Fetch Operations (Read from Express Server)
   useEffect(() => {
-    localStorage.setItem('graphene_tasks', JSON.stringify(tasks));
-  }, [tasks]);
+    fetch(API_URL)
+      .then(res => { 
+        if (!res.ok) throw new Error('Network error or server offline'); 
+        return res.json(); 
+      })
+      .then(data => { 
+        setTasks(data); 
+        setLoading(false); 
+      })
+      .catch(err => { 
+        setError(err.message); 
+        setLoading(false); 
+      });
+  }, []);
 
-  // ➕ Task Add Handler
-  const handleAddTask = (fields) => {
-    const newTask = {
-      id: Date.now().toString(),
-      completed: false,
-      ...fields
-    };
-    setTasks(prev => [newTask, ...prev]);
+  // 2. Create Operation (Sends to AI Engine on Backend)
+  const handleAddTask = async (fields) => {
+    try {
+      const res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(fields)
+      });
+      const data = await res.json();
+      setTasks(prev => [data, ...prev]); // State update taaki browser instantly refresh ho
+    } catch (err) {
+      console.error("Error adding task:", err);
+    }
   };
 
-  // 🔄 Status Toggle aur Edit Fields Handler
-  const handleUpdateTask = (id, updatedFields) => {
-    setTasks(prev => prev.map(t => t.id === id ? { ...t, ...updatedFields } : t));
+  // 3. Update Operation (Status toggle & fields edit with AI recalculation)
+  const handleUpdateTask = async (id, updatedFields) => {
+    try {
+      const res = await fetch(`${API_URL}/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(updatedFields)
+      });
+      const data = await res.json();
+      setTasks(prev => prev.map(t => t.id === id ? data : t));
+    } catch (err) {
+      console.error("Error updating task:", err);
+    }
   };
 
-  // ❌ Task Delete Handler
-  const handleDeleteTask = (id) => {
-    setTasks(prev => prev.filter(t => t.id !== id));
+  // 4. Delete Operation
+  const handleDeleteTask = async (id) => {
+    try {
+      await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+      setTasks(prev => prev.filter(t => t.id !== id));
+    } catch (err) {
+      console.error("Error deleting task:", err);
+    }
   };
 
-  // 🔍 Filter aur Search Calculation
+  // 5. Derived Filtering & Search
   const filteredTasks = useMemo(() => {
     return tasks
       .filter(t => filter === 'Active' ? !t.completed : filter === 'Completed' ? t.completed : true)
       .filter(t => t.title.toLowerCase().includes(search.toLowerCase()));
   }, [tasks, filter, search]);
 
+  if (loading) return <div className="app-container">⏳ Loading your AI Dashboard...</div>;
+  if (error) return <div className="app-container" style={{ color: 'red', textAlign: 'center', fontWeight: 'bold' }}>⚠️ Backend Server Offline! Start server first.</div>;
+
   return (
-    <div className="app-container">
-      <h1 className="app-title">📝 Task Manager</h1>
+    <div className="app-container" style={{ maxWidth: activeTab === 'analytics' ? '900px' : '600px', margin: '0 auto', transition: 'max-width 0.3s ease' }}>
+      <h1 className="app-title" style={{ textAlign: 'center' }}>📝 Task Manager</h1>
       
-      <TaskSummary tasks={tasks} />
-      <TaskForm onAdd={handleAddTask} />
-
-      {/* FILTER & SEARCH PANEL */}
-      <div className="controls-panel">
-        <input type="text" placeholder="🔍 Search tasks by title..." value={search} onChange={e => setSearch(e.target.value)} className="form-input" />
-        <div className="filter-buttons-group">
-          {['All', 'Active', 'Completed'].map(type => (
-            <button 
-              key={type} 
-              onClick={() => setFilter(type)}
-              className={`btn btn-secondary ${filter === type ? 'active-tab' : ''}`}
-            >
-              {type}
-            </button>
-          ))}
-        </div>
+      {/* ==================== TABS NAVIGATION PANEL ==================== */}
+      <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginBottom: '25px' }}>
+        <button 
+          onClick={() => setActiveTab('tasks')}
+          style={{
+            flex: 1, padding: '12px', cursor: 'pointer', borderRadius: '8px', border: '1px solid #2563eb',
+            fontWeight: 'bold', backgroundColor: activeTab === 'tasks' ? '#2563eb' : '#f1f5f9',
+            color: activeTab === 'tasks' ? '#ffffff' : '#1e293b', transition: 'all 0.2s'
+          }}
+        >
+          📋 My Tasks
+        </button>
+        <button 
+          onClick={() => setActiveTab('analytics')}
+          style={{
+            flex: 1, padding: '12px', cursor: 'pointer', borderRadius: '8px', border: '1px solid #2563eb',
+            fontWeight: 'bold', backgroundColor: activeTab === 'analytics' ? '#2563eb' : '#f1f5f9',
+            color: activeTab === 'analytics' ? '#ffffff' : '#1e293b', transition: 'all 0.2s'
+          }}
+        >
+          📊 Insights Dashboard
+        </button>
       </div>
 
-      {/* TASK LIST DISPLAY */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
-        {filteredTasks.length === 0 ? (
-          <div className="empty-state">
-            📭 Empty State: No tasks match your filters.
+      {/* ==================== CONDITIONAL RENDERING ==================== */}
+      {activeTab === 'tasks' ? (
+        <>
+          <TaskSummary tasks={tasks} />
+          <TaskForm onAdd={handleAddTask} />
+
+          {/* Control Panel: Search & Filter Tabs */}
+          <div className="controls-panel">
+            <input type="text" placeholder="🔍 Search tasks by title..." value={search} onChange={e => setSearch(e.target.value)} className="form-input" />
+            <div className="filter-buttons-group">
+              {['All', 'Active', 'Completed'].map(type => (
+                <button 
+                  key={type} 
+                  onClick={() => setFilter(type)} 
+                  className={`btn btn-secondary ${filter === type ? 'active-tab' : ''}`}
+                >
+                  {type}
+                </button>
+              ))}
+            </div>
           </div>
-        ) : (
-          filteredTasks.map(task => (
-            <TaskItem 
-              key={task.id} 
-              task={task} 
-              onToggle={(id, completed) => handleUpdateTask(id, { completed })} 
-              onEdit={handleUpdateTask} 
-              onDelete={handleDeleteTask} 
-            />
-          ))
-        )}
-      </div>
+
+          {/* Tasks Display Loop */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+            {filteredTasks.length === 0 ? (
+              <div className="empty-state">📭 No tasks found matching your criteria.</div>
+            ) : (
+              filteredTasks.map(task => (
+                <TaskItem 
+                  key={task.id} 
+                  task={task} 
+                  onToggle={(id, completed) => handleUpdateTask(id, { completed })} 
+                  onEdit={handleUpdateTask} 
+                  onDelete={handleDeleteTask} 
+                />
+              ))
+            )}
+          </div>
+        </>
+      ) : (
+        /* Render Plotly Dashboard Charts Screen */
+        <Dashboard API_URL={API_URL} />
+      )}
     </div>
   );
 }

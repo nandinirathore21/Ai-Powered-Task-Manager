@@ -282,3 +282,51 @@ textarea.form-input {
   border-radius: 12px;
   background-color: #f8fafc;
 }
+/* Priority Badges Style rules */
+.priority-high {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border-color: #fca5a5;
+}
+.priority-medium {
+  background-color: #fef3c7;
+  color: #92400e;
+  border-color: #fcd34d;
+}
+.priority-low {
+  background-color: #dcfce7;
+  color: #166534;
+  border-color: #86efac;
+}
+/* --- AI Auto-Generated Badges & Tags Layout --- */
+
+.priority-badge {
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 6px;
+  border: 1px solid;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.ai-tag {
+  background-color: #f0fdf4; /* Light elegant green/blue shift */
+  color: #15803d;
+  font-size: 11px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  border: 1px solid #bbf7d0;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* Dark mode configuration support if browser switches */
+@media (prefers-color-scheme: dark) {
+  .ai-tag {
+    background-color: rgba(37, 99, 235, 0.15);
+    color: #60a5fa;
+    border-color: rgba(37, 99, 235, 0.3);
+  }
+}

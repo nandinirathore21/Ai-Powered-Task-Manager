@@ -1,6 +1,7 @@
 const fs = require('fs/promises');
 const path = require('path');
 const crypto = require('crypto'); // Unique ID banane ke liye
+const mockAIPrioritizer = require('../utils/aiPrioritizer'); // AI utility ko import kiya
 
 const FILE_PATH = path.join(__dirname, '../../data/tasks.json');
 
@@ -32,7 +33,7 @@ exports.getTasks = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-// 2. CREATE TASK
+// 2. CREATE TASK (AI Fallbacks Added 🚀)
 exports.createTask = async (req, res, next) => {
   try {
     const { title, description, dueDate } = req.body;
@@ -41,13 +42,21 @@ exports.createTask = async (req, res, next) => {
     }
 
     const tasks = await readTasksFromFile();
+    const cleanDescription = description?.trim() || '';
+
+    // AI Engine run kiya description par
+    const aiResult = mockAIPrioritizer(cleanDescription) || {};
+
     const newTask = {
       id: crypto.randomUUID(),
       title: title.trim(),
-      description: description?.trim() || '',
+      description: cleanDescription,
       dueDate: dueDate || null,
       completed: false,
-      createdAt: new Date().toISOString()
+      priority: aiResult.priority || 'Low',        // Fallback agar AI se na mile
+      tags: aiResult.tags || ['General'],          // Fallback agar AI se na mile
+      createdAt: new Date().toISOString(),
+      completedAt: null 
     };
 
     tasks.push(newTask);
@@ -56,7 +65,7 @@ exports.createTask = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-// 3. UPDATE TASK (Toggle completed / Edit)
+// 3. UPDATE TASK (Edit + AI Fallbacks Added 🚀)
 exports.updateTask = async (req, res, next) => {
   try {
     const { id } = req.params;
@@ -67,9 +76,21 @@ exports.updateTask = async (req, res, next) => {
     if (index === -1) return res.status(404).json({ error: 'Task not found' });
 
     if (title !== undefined) tasks[index].title = title.trim();
-    if (description !== undefined) tasks[index].description = description.trim();
+    
+    if (description !== undefined) {
+      tasks[index].description = description.trim();
+      const aiResult = mockAIPrioritizer(tasks[index].description) || {};
+      tasks[index].priority = aiResult.priority || 'Low';
+      tasks[index].tags = aiResult.tags || ['General'];
+    }
+    
     if (dueDate !== undefined) tasks[index].dueDate = dueDate;
-    if (completed !== undefined) tasks[index].completed = !!completed;
+    
+    if (completed !== undefined) {
+      const isCompleted = !!completed;
+      tasks[index].completed = isCompleted;
+      tasks[index].completedAt = isCompleted ? new Date().toISOString() : null;
+    }
 
     await writeTasksToFile(tasks);
     res.json(tasks[index]);
@@ -84,5 +105,32 @@ exports.deleteTask = async (req, res, next) => {
     tasks = tasks.filter(t => t.id !== id);
     await writeTasksToFile(tasks);
     res.json({ message: 'Task deleted successfully' });
+  } catch (error) { next(error); }
+};
+
+// 5. GET ANALYTICS DATA
+exports.getAnalytics = async (req, res, next) => {
+  try {
+    const tasks = await readTasksFromFile();
+    const priorityCounts = { High: 0, Medium: 0, Low: 0 };
+    const tagCounts = {};
+
+    tasks.forEach(task => {
+      if (task.priority && priorityCounts[task.priority] !== undefined) {
+        priorityCounts[task.priority]++;
+      }
+      if (task.tags && Array.isArray(task.tags)) {
+        task.tags.forEach(tag => {
+          tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+        });
+      }
+    });
+
+    res.json({
+      priorityData: priorityCounts,
+      tagData: tagCounts,
+      totalTasks: tasks.length,
+      completedTasks: tasks.filter(t => t.completed).length
+    });
   } catch (error) { next(error); }
 };
