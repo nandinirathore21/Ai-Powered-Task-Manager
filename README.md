@@ -1,4 +1,4 @@
-# 📝 Full-Stack Task Manager (Studio Graphene Assessment)
+# 📝 Full-Stack Task Manager 
 
 A comprehensive, production-ready Full-Stack Task Manager application built as part of the Studio Graphene technical assessment challenge. This application implements local file-system persistence, an interactive component-driven dashboard, real-time input validations, search mechanisms, and automatic deadline/overdue tracking.
 
